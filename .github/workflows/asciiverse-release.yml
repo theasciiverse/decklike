@@ -1,0 +1,152 @@
+# Builds Decklike for the Asciiverse catalog: one archive per target,
+# named decklike-<target>.tar.gz (.zip for Windows), plus a SHA256SUMS
+# file, attached to a GitHub release (hub/catalog/SCHEMA.md,
+# release.source = "github").
+#
+# Tags look like v20260915-av.1: the date of upstream's source, then our
+# packaging release. The jar is built once, with the Java 17 upstream asks for;
+# each target gets its own Java runtime, made by jlink on a machine of that kind
+# (PATCHES.md). One more archive, decklike-java.tar.gz, has no runtime: for
+# Linux and macOS with a Java 17 or newer.
+
+name: asciiverse-release
+
+on:
+  push:
+    tags: ["*-av.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "existing tag to build and release"
+        required: true
+
+env:
+  ID: decklike
+  TAG: ${{ inputs.tag || github.ref_name }}
+  JAVA: "25"
+  JAVA_WINDOWS: "25.0.5.1"
+
+permissions:
+  contents: write
+
+jobs:
+  jar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: "17"
+          cache: gradle
+      - name: Build
+        run: sh asciiverse/build.sh jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jar
+          path: out/decklike.jar
+      - name: Package without a runtime
+        run: |
+          sh asciiverse/build.sh small
+          mkdir -p dist
+          tar -czf "dist/$ID-java.tar.gz" -C stage-java .
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-java
+          path: dist/*
+
+  build:
+    needs: [jar]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-gnu, runner: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, runner: ubuntu-22.04-arm }
+          - { target: aarch64-apple-darwin, runner: macos-15 }
+          - { target: x86_64-apple-darwin, runner: macos-15-intel }
+          - { target: x86_64-pc-windows-msvc, runner: windows-2025, jdk: x64,
+              sha256: 82ce06e0d21a65f9ea3e76f3a5adb07078505bdb364e38e184c15e0e3100609b }
+          - { target: aarch64-pc-windows-msvc, runner: windows-11-arm, jdk: aarch64,
+              sha256: a0fc659c6770e2c1a59329ae7dc5d080d4cc83230a62d78f7ffc77502ac3bba8 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-java@v4
+        if: runner.os != 'Windows'
+        with:
+          distribution: corretto
+          java-version: ${{ env.JAVA }}
+      # Corretto has no Java for Windows on ARM64, and setup-java's list of
+      # Microsoft's builds is behind on security updates
+      - name: Java (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o jdk.zip "https://aka.ms/download-jdk/microsoft-jdk-$JAVA_WINDOWS-windows-${{ matrix.jdk }}.zip"
+          echo "${{ matrix.sha256 }}  jdk.zip" | sha256sum -c
+          7z x -bso0 -ojdk jdk.zip
+          echo "JAVA_HOME=$(cygpath -w "$RUNNER_TEMP"/jdk/*)" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          name: jar
+          path: out
+      - name: Stage
+        shell: bash
+        run: |
+          sh asciiverse/build.sh stage
+          stage/lib/runtime/bin/java -version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Play
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = Windows ]; then
+            python -m pip install --quiet pywinpty pyte
+            PYTHONUTF8=1 python asciiverse/check.py stage/$ID.exe
+          else
+            python -m pip install --quiet pyte
+            python asciiverse/check.py stage/$ID
+          fi
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p dist
+          if [ "${{ runner.os }}" = Windows ]; then
+            (cd stage && 7z a -bso0 -tzip "../dist/$ID-${{ matrix.target }}.zip" .)
+          else
+            tar -czf "dist/$ID-${{ matrix.target }}.tar.gz" -C stage .
+          fi
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-${{ matrix.target }}
+          path: dist/*
+
+  release:
+    needs: [build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: archive-*
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Decklike $TAG" \
+                 --notes "Decklike by Abstruse Paradox (gitlab.com/Absthistle/decklike) as of September 15, 2026, with its own Java runtime, built for the Asciiverse catalog for Linux, macOS and Windows. AGPL-3.0. Changes: see PATCHES.md."
+          gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber

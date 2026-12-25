@@ -130,3 +130,7 @@ JUNIT_SESSION/
 /.profileconfig.json
 /.idea/
 /.idea/
+
+stage/
+stage-java/
+out/

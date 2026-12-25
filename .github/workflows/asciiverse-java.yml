@@ -1,0 +1,71 @@
+# Tests the package without a Java runtime, decklike-java.tar.gz, of
+# a release: with several Javas and without one. By hand, after a release. LeTrain's
+# copy has more: a Mac without Java, and the distributions' headless ones; the
+# launcher is the same.
+
+name: asciiverse-java
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "release to test"
+        required: true
+
+env:
+  TAG: ${{ inputs.tag }}
+  GH_TOKEN: ${{ github.token }}
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, java: "17", full: x86_64-unknown-linux-gnu }
+          - { runner: ubuntu-24.04, java: "25", full: x86_64-unknown-linux-gnu }
+          - { runner: ubuntu-24.04-arm, java: "17", full: aarch64-unknown-linux-gnu }
+          - { runner: macos-15, java: "17", full: aarch64-apple-darwin }
+          - { runner: macos-15-intel, java: "17", full: x86_64-apple-darwin }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: ${{ matrix.java }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Play, and load the save with the full package
+        run: |
+          pip install --quiet pyte
+          gh release download "$TAG" -p decklike-java.tar.gz -p 'decklike-${{ matrix.full }}.tar.gz'
+          mkdir small full
+          tar -xzf decklike-java.tar.gz -C small
+          tar -xzf decklike-${{ matrix.full }}.tar.gz -C full
+          "$JAVA_HOME/bin/java" -version
+          python -u asciiverse/check.py small/decklike full/decklike
+          python -u asciiverse/check.py full/decklike small/decklike
+
+  none:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: "11"
+      - name: No Java (a container), then Java 11
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p decklike-java.tar.gz
+          mkdir small && tar -xzf decklike-java.tar.gz -C small
+          code=0; docker run --rm -v "$PWD/small:/small" debian:stable-slim /small/decklike 2>none.txt || code=$?
+          cat none.txt; echo "exit code $code"
+          grep -q 'needs Java 17 or newer, and there is none' none.txt && [ $code = 1 ]
+          code=0; docker run --rm -v "$PWD/small:/small" -v "$JAVA_HOME:/java" -e JAVA_HOME=/java debian:stable-slim /small/decklike 2>old.txt || code=$?
+          cat old.txt; echo "exit code $code"
+          grep -q 'the Java here is 11' old.txt && [ $code = 1 ]
