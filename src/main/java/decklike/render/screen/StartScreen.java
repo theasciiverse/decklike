@@ -7,9 +7,6 @@ import decklike.Game;
 import decklike.TextUtil;
 import decklike.option.GameSettings;
 
-import java.awt.*;
-import java.awt.datatransfer.Clipboard;
-import java.awt.datatransfer.StringSelection;
 import java.io.IOException;
 import java.util.List;
 
@@ -28,8 +25,7 @@ public final class StartScreen extends MenuScreen {
                 new MenuOption("menu.setting", (option, game2, window2, screen) ->
                         game2.currentScreen = new ConfigScreen(screen, game2, window2)),
                 new MenuOption("menu.about", (option, game2, window2, screen) -> {
-                    Clipboard clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
-                    clipboard.setContents(new StringSelection("https://gitlab.com/Absthistle/decklike"), null);
+                    ((StartScreen)screen).currentTooltip = "https://gitlab.com/Absthistle/decklike";
                 }),
                 new MenuOption("menu.quit", (option, game2, window2, screen) ->
                         game2.quit())
@@ -48,7 +44,7 @@ public final class StartScreen extends MenuScreen {
     @Override
     protected void displayExtra(TextGraphics textG) {
         super.displayExtra(textG);
-        if(game.getSettings().firstLaunch) {
+        if(game.getSettings().firstLaunch && currentTooltip.isEmpty()) {
             textG.putString(0, boxHeight+2, TextUtil.translate("menu.how_to_navigate"));
         }
     }

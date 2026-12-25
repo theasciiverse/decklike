@@ -11,11 +11,13 @@ plugins {
 }
 
 group 'game.decklike'
-ext.revision = 'git rev-list --count HEAD'.execute().text.trim()
-ext.branch = 'git rev-parse --abbrev-ref HEAD'.execute().text.trim()
-version = "${branch}.a${revision}"
+version = 'master.a105' //Upstream counts its commits, which aren't here.
 new File(".", "VERSION").write("$version")
 
+
+processResources { //So the game finds them wherever it's started.
+    from(['VERSION', 'entities.txt'])
+}
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 

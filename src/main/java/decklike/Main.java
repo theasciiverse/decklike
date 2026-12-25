@@ -9,7 +9,9 @@ import org.apache.logging.log4j.core.config.Configurator;
 public final class Main {
     public static void main(String[] args) {
         Logger logger = LogManager.getRootLogger();
-        Configurator.setAllLevels(logger.getName(), DebugSettings.DEBUG_LOGGING_ENABLED ? Level.DEBUG : Level.INFO);
+        //decklike.log holds errors only, unless LOG_LEVEL asks for more.
+        Configurator.setAllLevels(logger.getName(), DebugSettings.DEBUG_LOGGING_ENABLED ? Level.DEBUG :
+                Level.toLevel(System.getenv("LOG_LEVEL"), Level.ERROR));
 
         try {
             new Game();
@@ -32,6 +34,13 @@ public final class Main {
             }
 
             logger.error(stackTrace.toString());
+
+            //Give the terminal back.
+            try {
+                if(Game.getInstance() != null && Game.getInstance().getWindow() != null) {Game.getInstance().getWindow().close();}
+            } catch(Exception e2) {logger.error(e2.toString());}
+            System.err.println("Decklike crashed: "+e+"\nThe details are in "+new java.io.File("decklike.log").getAbsolutePath());
+            System.exit(1);
         }
     }
 }

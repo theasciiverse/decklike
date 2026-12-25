@@ -13,7 +13,6 @@ import javax.sound.sampled.*;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 public class AudioManager implements Runnable {
     public volatile boolean running = true;
@@ -47,6 +46,7 @@ public class AudioManager implements Runnable {
             if(settings.masterVolume == 0 || type.volumeGetter.getVolume(settings) == 0) {return true;}
 
             queue.put(audioResource, type);
+            notifyAll();
             return true;
         }
         return false;
@@ -64,6 +64,7 @@ public class AudioManager implements Runnable {
             if(settings.masterVolume == 0 || type.volumeGetter.getVolume(settings) == 0) {return true;}
 
             forceQueue.add(new ForceQueueItem(audioResource, type));
+            notifyAll();
             return true;
         }
         return false;
@@ -252,21 +253,26 @@ public class AudioManager implements Runnable {
     public void run() {
         try {
             while(running) {
-                for(Map.Entry<String, AudioType> entry : queue.entrySet()) {
-                    String audioResource = entry.getKey();
-                    AudioType type = entry.getValue();
-
-                    type.soundRequester.requestSound(this, audioResource);
+                Map<String, AudioType> requested;
+                List<ForceQueueItem> forced;
+                synchronized(this) { //The game's thread fills these.
+                    while(running && queue.isEmpty() && forceQueue.isEmpty()) {
+                        try {
+                            wait(1000);
+                        } catch(InterruptedException e) {
+                            LogManager.getLogger().warn("AudioManager thread interrupted while active.");
+                        }
+                    }
+                    requested = new Object2ObjectOpenHashMap<>(queue);
+                    forced = new ObjectArrayList<>(forceQueue);
+                    queue.clear();
+                    forceQueue.clear();
                 }
-                for(ForceQueueItem entry : forceQueue) {
+                for(Map.Entry<String, AudioType> entry : requested.entrySet()) {
+                    entry.getValue().soundRequester.requestSound(this, entry.getKey());
+                }
+                for(ForceQueueItem entry : forced) {
                     forcePlay(entry.type(), entry.audioResource());
-                }
-                queue.clear();
-                forceQueue.clear();
-                try {
-                    TimeUnit.NANOSECONDS.sleep(1);
-                } catch(InterruptedException e) {
-                    LogManager.getLogger().warn("AudioManager thread interrupted while active.");
                 }
             }
         } catch(Exception e) { //Log stacktrace if audio thread crashes.

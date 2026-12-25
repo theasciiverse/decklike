@@ -16,14 +16,6 @@ public class ConfigScreen extends BaseConfigScreen {
 
     public ConfigScreen(GameScreen returnScreen, Game game, Screen window) {
         super(returnScreen, game, window, List.of(
-                new MenuOption("menu.setting.accessibility", (option, game2, window2, screen) -> {
-                    try {
-                        game2.getSettings().save();
-                    } catch(IOException e) {
-                        throw new RuntimeException(e);
-                    }
-                    game2.currentScreen = new AccessibilityConfigScreen(screen, game2, window2);
-                }),
                 new MenuOption("menu.setting.keys", (option, game2, window2, screen) -> {
                     try {
                         game2.getSettings().save();
@@ -74,7 +66,7 @@ public class ConfigScreen extends BaseConfigScreen {
         sStrings.add(TextUtil.translate("word." + settings.dotEmpty));
         sStrings.add(confirmResetDefault ? TextUtil.translate("menu.confirm_enter") : "");
 
-        short start = 3; //The first few entries are empty, so we start later.
+        short start = 2; //The first few entries are empty, so we start later.
         short index = 0;
         while(index < sStrings.size()) {
             if(writeNewValue(textG, options.get(index+start), sStrings.get(index))==1) {break;}

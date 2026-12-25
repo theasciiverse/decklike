@@ -1,13 +1,10 @@
 package decklike;
 
-import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.graphics.TextGraphics;
 import com.googlecode.lanterna.screen.Screen;
 import com.googlecode.lanterna.screen.TerminalScreen;
 import com.googlecode.lanterna.terminal.DefaultTerminalFactory;
-import com.googlecode.lanterna.terminal.MouseCaptureMode;
 import com.googlecode.lanterna.terminal.Terminal;
-import com.googlecode.lanterna.terminal.swing.SwingTerminalFontConfiguration;
 import decklike.assets.AssetManager;
 import decklike.assets.AudioManager;
 import decklike.data.FileUtil;
@@ -20,7 +17,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.checkerframework.checker.nullness.qual.MonotonicNonNull;
 
-import java.awt.*;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
@@ -62,24 +58,13 @@ public final class Game {
         this.assetManager = new AssetManager();
         this.audioManager = new AudioManager();
         this.audioThread = new Thread(audioManager);
+        audioThread.setDaemon(true); //Never keeps the game alive.
         audioThread.start();
 
         try {
-            Font asciiFont = assetManager.getAssetAsFont("font/JuliaMono-Regular-No-Ligatures.ttf");
-            SwingTerminalFontConfiguration cfg = new SwingTerminalFontConfiguration(false,
-                    SwingTerminalFontConfiguration.BoldMode.NOTHING, asciiFont.deriveFont(asciiFont.getStyle(), settings.textSize));
-
-            if(System.getProperty("os.name").contains("Windows")) {
-                terminal =
-                        new DefaultTerminalFactory().setTerminalEmulatorFontConfiguration(cfg).setMouseCaptureMode(
-                                MouseCaptureMode.CLICK).setInitialTerminalSize(new TerminalSize(defaultColumns, defaultRows)).setTerminalEmulatorTitle(
-                                "Decklike").createTerminalEmulator();
-            } else {
-                terminal =
-                        new DefaultTerminalFactory().setTerminalEmulatorFontConfiguration(cfg).setMouseCaptureMode(
-                                MouseCaptureMode.CLICK).setInitialTerminalSize(new TerminalSize(defaultColumns, defaultRows)).setTerminalEmulatorTitle(
-                                "Decklike").createTerminal();
-            }
+            //Always the terminal it was started in; on Windows the launcher holds the console.
+            terminal = LauncherTerminal.available() ? new LauncherTerminal() :
+                    new DefaultTerminalFactory().setForceTextTerminal(true).createTerminal();
             window = new TerminalScreen(terminal);
 
             window.setCursorPosition(null);
@@ -109,7 +94,7 @@ public final class Game {
                     updateCount = 0;
                     lastSecond = thisSecond;
                 }
-                if(fps >= frameSecond-5) {TimeUnit.NANOSECONDS.sleep(100);}
+                TimeUnit.MILLISECONDS.sleep(5); //Input is polled this often, and a frame drawn when it's due.
 
             } catch(IOException|InterruptedException e) {
                 throw new RuntimeException(e);

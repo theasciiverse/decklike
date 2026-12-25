@@ -59,12 +59,7 @@ public class World {
             settings = game.getSettings();
         }
         //Establish game version (used to determine missing content when updated).
-        Scanner versionFinder;
-        try {
-            versionFinder = new Scanner(new File("VERSION"));
-        } catch(FileNotFoundException e) {
-            throw new RuntimeException(e);
-        }
+        Scanner versionFinder = new Scanner(World.class.getResourceAsStream("/VERSION"));
         this.gameVersion = versionFinder.nextLine();
         versionFinder.close();
 

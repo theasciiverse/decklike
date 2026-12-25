@@ -104,12 +104,14 @@ public final class FileUtil {
     }
 
     public static EntityRegistry readEntities() {
-        File entities = Paths.get("./entities.txt").toFile();
+        File entities = Paths.get("./entities.txt").toFile(); //The player's own list wins over the game's.
         EntityRegistry reg = new EntityRegistry();
 
 
         try {
-            BufferedReader reader = new BufferedReader(new FileReader(entities, StandardCharsets.UTF_8));
+            BufferedReader reader = entities.exists() ?
+                    new BufferedReader(new FileReader(entities, StandardCharsets.UTF_8)) :
+                    new BufferedReader(new InputStreamReader(FileUtil.class.getResourceAsStream("/entities.txt"), StandardCharsets.UTF_8));
             reader.lines().iterator().forEachRemaining(line -> {
                 String[] data = line.split(" ");
                 List<Card> inventory = new ArrayList<>();
