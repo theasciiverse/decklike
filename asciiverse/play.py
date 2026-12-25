@@ -46,7 +46,9 @@ class Play:
                     self.send(f"\x1b[{self.screen.cursor.y + 1};{self.screen.cursor.x + 1}R", 0)
                 with self.lock:
                     self.raw += part
-                    # pyte knows no private-parameter SGR and the like: leave them out
+                    # pyte knows the cursor's saving only by its other name, and no
+                    # private-parameter SGR and the like: leave those out
+                    part = part.replace("\x1b[s", "\x1b7").replace("\x1b[u", "\x1b8")
                     self.stream.feed(re.sub(r"\x1b\[[<>=][0-9;]*[a-zA-Z]", "", part))
 
     def send(self, keys, wait=0.4):
