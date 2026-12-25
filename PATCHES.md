@@ -13,6 +13,9 @@ without those.
 - **Always in the terminal** (`Game.java`, `LauncherTerminal.java`, new): on
   Windows upstream opens a window. There `decklike.exe` (`asciiverse/decklike.c`)
   holds the console and passes keys and window sizes to the game.
+- **A new window size** no longer moves the whole picture up a row now and then
+  (`SteadyTerminal.java`, new, `Game.java`): the game drew while Lanterna had the
+  cursor in the far corner to measure the window.
 - About shows the address instead of copying it, which needs a desktop, and the
   setting for the window's text size is gone (`StartScreen.java`,
   `ConfigScreen.java`, `AccessibilityConfigScreen.java`).
