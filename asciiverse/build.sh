@@ -50,10 +50,10 @@ copy_common() {
 
 build_stage() {
   rm -rf stage && copy_common stage
-  # jdk.unsupported: Lanterna learns about a new window size through
+  # java.management,jdk.unsupported: Lanterna learns about a new window size through
   # sun.misc.Signal; java.desktop is for the sounds
   "${jdk}jlink" \
-    --add-modules java.base,java.desktop,jdk.unsupported \
+    --add-modules java.base,java.desktop,java.management,jdk.unsupported \
     --strip-debug --no-man-pages --no-header-files --compress zip-6 \
     --output stage/lib/runtime
   case $(uname -s) in

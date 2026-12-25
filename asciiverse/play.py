@@ -41,12 +41,13 @@ class Play:
                     decoder.decode(os.read(self.fd, 65536))
             except (EOFError, OSError):
                 return
-            with self.lock:
-                self.raw += data
-                # pyte knows no private-parameter SGR and the like: leave them out
-                self.stream.feed(re.sub(r"\x1b\[[<>=][0-9;]*[a-zA-Z]", "", data))
-            if "\x1b[6n" in data:
-                self.send(f"\x1b[{self.screen.cursor.y + 1};{self.screen.cursor.x + 1}R", 0)
+            for i, part in enumerate(data.split("\x1b[6n")):
+                if i:  # "where is the cursor?", answered at that very point
+                    self.send(f"\x1b[{self.screen.cursor.y + 1};{self.screen.cursor.x + 1}R", 0)
+                with self.lock:
+                    self.raw += part
+                    # pyte knows no private-parameter SGR and the like: leave them out
+                    self.stream.feed(re.sub(r"\x1b\[[<>=][0-9;]*[a-zA-Z]", "", part))
 
     def send(self, keys, wait=0.4):
         if WINDOWS:
@@ -97,7 +98,10 @@ class Play:
         if WINDOWS:
             self.p.terminate(force=True)
         else:
-            os.kill(self.pid, 9)
+            try:
+                os.kill(self.pid, 9)
+            except ProcessLookupError:
+                pass
 
     def fail(self, why):
         print(self.text())

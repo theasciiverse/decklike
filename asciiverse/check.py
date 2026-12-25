@@ -31,6 +31,15 @@ def start(program):
     return game
 
 
+def quit():
+    if code := g.exit(15):
+        g.fail(f"exit code {code}")
+    time.sleep(0.5)
+    if "Exception" in g.raw or "Error" in g.raw:
+        g.fail("errors on the screen: " + g.raw[-900:])
+    print("ok: quit", flush=True)
+
+
 g = start(sys.argv[1])
 for _ in range(3):
     g.send(DOWN)
@@ -82,9 +91,7 @@ if not (state / "session" / name / "session.json").is_file():
     g.fail(f"no save for {name!r}")
 print("ok: saved")
 g.send("\x1b", 1)
-if code := g.exit(15):
-    g.fail(f"exit code {code}")
-print("ok: quit", flush=True)
+quit()
 
 g = start(sys.argv[-1])
 g.resize(100, 30)
@@ -96,7 +103,14 @@ g.wait(r"@ Player")
 if [line[:40] for line in g.text().splitlines()[1:16]] != before:
     g.fail("not the same map")
 print("ok: loaded", flush=True)
-g.stop()
+g.send("\x1b", 1)
+g.wait(r"Save & Quit")
+g.send(DOWN)
+g.send(DOWN)
+g.send("\r")
+g.wait(r"New Game")
+g.send("\x1b", 1)
+quit()
 if (state / "decklike.log").exists():
     print((state / "decklike.log").read_text())
     g.fail("errors in decklike.log")
