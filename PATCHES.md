@@ -31,6 +31,8 @@ without those.
   `WorldSelectScreen.java`).
 - The seed of a new game could not be typed: the code looked at the row above
   (`NewGameScreen.java`).
+- `License/` is now `licenses/`: on Windows and macOS its name is the same as that
+  of the file `LICENSE`, and a checkout there lost the file.
 - `build.gradle`: a fixed version instead of a count of commits; the two data
   files go in the jar.
 - `asciiverse/build.sh` (new): one jar with the libraries for every platform

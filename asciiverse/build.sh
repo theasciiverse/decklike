@@ -45,7 +45,7 @@ copy_common() {
   mkdir -p "$1/lib"
   cp out/$id.jar "$1/lib/"
   cp LICENSE LICENSE_OTHER README.md PATCHES.md asciiverse/THIRD-PARTY.md "$1/"
-  cp -R License "$1/licenses"
+  cp -R licenses "$1/licenses"
 }
 
 build_stage() {
