@@ -1,0 +1,576 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+plugins {
+    id 'application'
+    id 'idea'
+    id 'de.jjohannes.extra-java-module-info' version '0.11'
+}
+
+group 'game.decklike'
+ext.revision = 'git rev-list --count HEAD'.execute().text.trim()
+ext.branch = 'git rev-parse --abbrev-ref HEAD'.execute().text.trim()
+version = "${branch}.a${revision}"
+new File(".", "VERSION").write("$version")
+
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+extraJavaModuleInfo {
+    module("ini4j-0.5.4.jar", "ini4j", "0.5.4") {
+        exports("org.ini4j")
+        exports("org.ini4j.spi")
+    }
+}
+
+application {
+    applicationName = 'Decklike'
+    mainModule = 'decklike'
+    mainClass = 'decklike.Main'
+}
+
+distributions { //Add README and license files to project.
+    main {
+        contents {
+            from('.') { //Copy README.
+                include '*.md'
+                include 'readme_assets/*'
+                into ""
+            }
+            from('.') { //Core License file.
+                include "LICENSE"
+                into "license"
+            }
+            from('.') { //Core License file.
+                include "LICENSE_OTHER"
+                into "license"
+            }
+            from('./License') { //Other license files.
+                include "*"
+                into "license/lib"
+            }
+            from(".") {
+                include "VERSION"
+                include "entities.txt"
+                into "bin"
+            }
+        }
+    }
+}
+
+idea {
+    module {
+        downloadJavadoc = true
+        downloadSources = true
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+// Packr is downloaded automatically from Maven Central.
+configurations {
+    packrTool {
+        canBeConsumed = false
+        canBeResolved = true
+        visible = false
+        transitive = false
+    }
+}
+
+
+dependencies {
+    // Executable Packr command-line JAR used only by the distribution tasks.
+    packrTool 'com.bladecoder.packr:packr-all:4.1.0'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:5.9.2'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.9.2'
+
+    implementation 'org.apache.logging.log4j:log4j-api:2.20.0' //For logging.
+    implementation 'org.apache.logging.log4j:log4j-core:2.20.0'
+
+    implementation 'org.checkerframework:checker-qual:3.33.0' //For @Nullable and similar annotations.
+
+    implementation group: 'com.googlecode.lanterna', name: 'lanterna', version: '3.2.0-alpha1' //Terminal interface
+
+    implementation 'it.unimi.dsi:fastutil:8.5.16' //Faster lists, sets, etc.
+
+    implementation 'com.google.code.gson:gson:2.13.1' //For parsing json
+    implementation 'org.ini4j:ini4j:0.5.4' //For parsing .ini
+    implementation 'org.apache.commons:commons-rng-simple:1.5' //For RNG
+
+    // Use Lanterna on Windows?
+    implementation 'net.java.dev.jna:jna:5.17.0'
+    implementation 'net.java.dev.jna:jna-platform:5.17.0'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+/*
+ * Full target JDK 17 distributions used only as jlink input.
+ * Each source must contain the target platform's jmods directory.
+ *
+ * Defaults:
+ *   packr/jdk/temurin-17-windows-x64.zip
+ *   packr/jdk/temurin-17-linux-x64.tar.gz
+ *
+ * Different locations can be supplied without editing this file:
+ *   ./gradlew packrWindows -PpackrWindowsJdk=/path/to/windows-jdk.zip
+ *   ./gradlew packrLinux   -PpackrLinuxJdk=/path/to/linux-jdk.tar.gz
+ *
+ * An unpacked target JDK directory can also be supplied.
+ */
+def windowsJdkSource = file(
+        findProperty('packrWindowsJdk') ?: 'packr/jdk/temurin-17-windows-x64.zip'
+)
+
+def linuxJdkSource = file(
+        findProperty('packrLinuxJdk') ?: 'packr/jdk/temurin-17-linux-x64.tar.gz'
+)
+
+/*
+ * These are the only root modules requested from jlink. java.desktop has
+ * mandatory transitive dependencies, which jlink resolves automatically.
+ */
+def decklikeRuntimeModules = [
+        'java.base',
+        'java.desktop',
+        'jdk.unsupported'
+]
+
+def java17Launcher = javaToolchains.launcherFor {
+    languageVersion = JavaLanguageVersion.of(17)
+}
+
+def hostJlinkExecutable = providers.provider {
+    File javaExecutable = java17Launcher.get().executablePath.asFile
+    boolean windowsHost = System.getProperty('os.name')
+            .toLowerCase(Locale.ROOT)
+            .contains('windows')
+
+    File jlinkExecutable = new File(
+            javaExecutable.parentFile,
+            windowsHost ? 'jlink.exe' : 'jlink'
+    )
+
+    if (!jlinkExecutable.isFile()) {
+        throw new GradleException(
+                "Java 17 toolchain does not contain jlink: ${jlinkExecutable}")
+    }
+
+    jlinkExecutable
+}
+
+// installDist is used only as Packr staging. Keep it outside build/install/ so
+// each finished platform distribution can use its platform folder as the root.
+def installDirectoryProvider = layout.buildDirectory.dir('packr-staging')
+
+tasks.named('installDist', Sync) {
+    destinationDir = installDirectoryProvider.get().asFile
+}
+
+/*
+ * Find the jmods directory inside either an unpacked JDK or an extracted JDK
+ * archive. Target-platform JMOD files allow jlink to create the matching
+ * Windows or Linux runtime while the Gradle build runs on another platform.
+ */
+def findJmodsDirectory = { File searchRoot ->
+    if (!searchRoot.isDirectory()) {
+        throw new GradleException("JDK search directory does not exist: ${searchRoot}")
+    }
+
+    File directJmods = new File(searchRoot, 'jmods')
+    if (new File(directJmods, 'java.base.jmod').isFile()) {
+        return directJmods
+    }
+
+    Set<File> javaBaseJmods = fileTree(searchRoot) {
+        include '**/jmods/java.base.jmod'
+    }.files
+
+    if (javaBaseJmods.size() != 1) {
+        throw new GradleException(
+                "Expected exactly one jmods/java.base.jmod below ${searchRoot}, " +
+                        "but found ${javaBaseJmods.size()}.")
+    }
+
+    javaBaseJmods.iterator().next().parentFile
+}
+
+/*
+ * Register a target-specific jlink task. The resulting runtime contains only
+ * the java.base and java.desktop root modules plus java.desktop's mandatory
+ * transitive dependencies.
+ */
+def registerJlinkRuntime = {
+    String taskSuffix,
+    File targetJdkSource,
+    String platformFolder ->
+
+        def extractedJdkDirectoryProvider =
+                layout.buildDirectory.dir("packr-jdks/${platformFolder}")
+
+        def runtimeDirectoryProvider =
+                layout.buildDirectory.dir("packr-runtimes/${platformFolder}")
+
+        def unpackTask = tasks.register("unpack${taskSuffix}Jdk", Sync) {
+            group = 'distribution'
+            description = "Extracts the ${platformFolder} JDK used by jlink."
+
+            onlyIf {
+                targetJdkSource.isFile()
+            }
+
+            inputs.files(targetJdkSource)
+            outputs.dir(extractedJdkDirectoryProvider)
+            into(extractedJdkDirectoryProvider)
+
+            from {
+                String archiveName = targetJdkSource.name
+                        .toLowerCase(Locale.ROOT)
+
+                if (archiveName.endsWith('.zip')) {
+                    return zipTree(targetJdkSource)
+                }
+
+                if (archiveName.endsWith('.tar.gz') || archiveName.endsWith('.tgz')) {
+                    return tarTree(resources.gzip(targetJdkSource))
+                }
+
+                throw new GradleException(
+                        "Unsupported target JDK archive: ${targetJdkSource}\n" +
+                                "Use a .zip, .tar.gz, .tgz, or an unpacked JDK directory.")
+            }
+        }
+
+        def jlinkTask = tasks.register("jlink${taskSuffix}Runtime", Exec) {
+            group = 'distribution'
+            description = "Creates the minimized ${platformFolder} Java runtime for Decklike."
+
+            dependsOn unpackTask
+
+            inputs.files(targetJdkSource)
+            inputs.property('decklikeRuntimeModules', decklikeRuntimeModules.join(','))
+            outputs.dir(runtimeDirectoryProvider)
+
+            doFirst {
+                if (!targetJdkSource.isFile() && !targetJdkSource.isDirectory()) {
+                    throw new GradleException(
+                            "Target JDK was not found: ${targetJdkSource}\n" +
+                                    "Set the matching -PpackrWindowsJdk or " +
+                                    "-PpackrLinuxJdk property if it uses another name or location.")
+                }
+
+                File jdkSearchRoot = targetJdkSource.isDirectory()
+                        ? targetJdkSource
+                        : extractedJdkDirectoryProvider.get().asFile
+
+                File jmodsDirectory = findJmodsDirectory(jdkSearchRoot)
+                File runtimeDirectory = runtimeDirectoryProvider.get().asFile
+
+                if (!new File(jmodsDirectory, 'java.desktop.jmod').isFile()) {
+                    throw new GradleException(
+                            "Target JDK does not contain java.desktop.jmod: ${jmodsDirectory}")
+                }
+
+                // jlink requires its output path not to exist.
+                delete(runtimeDirectory)
+
+                commandLine(
+                        hostJlinkExecutable.get().absolutePath,
+                        '--module-path', jmodsDirectory.absolutePath,
+                        '--add-modules', decklikeRuntimeModules.join(','),
+                        '--strip-debug',
+                        '--no-header-files',
+                        '--no-man-pages',
+                        '--compress=2',
+                        '--output', runtimeDirectory.absolutePath
+                )
+            }
+
+            doLast {
+                File runtimeDirectory = runtimeDirectoryProvider.get().asFile
+
+                Set<File> bundledJvmLibraries = fileTree(runtimeDirectory) {
+                    include '**/jvm.dll'
+                    include '**/libjvm.so'
+                }.files
+
+                if (bundledJvmLibraries.isEmpty()) {
+                    throw new GradleException(
+                            "jlink runtime does not contain jvm.dll or libjvm.so: ${runtimeDirectory}")
+                }
+
+                println ''
+                println "Minimized runtime created: ${runtimeDirectory}"
+                println "Requested root modules: ${decklikeRuntimeModules.join(',')}"
+            }
+        }
+
+        [
+                task             : jlinkTask,
+                runtimeDirectory : runtimeDirectoryProvider
+        ]
+}
+
+/*
+ * Packr initially places the application JARs beside the launcher. Move them
+ * into lib/, update Decklike.json, and copy the standard distribution files.
+ * Each platform-named output directory is itself the finished distribution root.
+ */
+def finalizePackrDistribution = {
+    File installDirectory,
+    File outputDirectory,
+    String launcherFileName ->
+
+        File launcherFile = new File(outputDirectory, launcherFileName)
+        File configFile = new File(outputDirectory, 'Decklike.json')
+        File jreDirectory = new File(outputDirectory, 'jre')
+        File libDirectory = new File(outputDirectory, 'lib')
+
+        if (!launcherFile.isFile()) {
+            throw new GradleException("Packr did not create launcher: ${launcherFile}")
+        }
+
+        if (!configFile.isFile()) {
+            throw new GradleException("Packr did not create configuration: ${configFile}")
+        }
+
+        if (!jreDirectory.isDirectory()) {
+            throw new GradleException("Packr did not embed the JRE: ${jreDirectory}")
+        }
+
+        Set<File> bundledJvmLibraries = fileTree(jreDirectory) {
+            include '**/jvm.dll'
+            include '**/libjvm.so'
+        }.files
+
+        if (bundledJvmLibraries.isEmpty()) {
+            throw new GradleException(
+                    "The bundled runtime does not contain jvm.dll or libjvm.so: ${jreDirectory}")
+        }
+
+        if (!libDirectory.mkdirs() && !libDirectory.isDirectory()) {
+            throw new GradleException("Could not create library directory: ${libDirectory}")
+        }
+
+        File[] outputEntries = outputDirectory.listFiles()
+        List<File> rootJars = outputEntries == null
+                ? []
+                : outputEntries.findAll { File entry ->
+            entry.isFile() &&
+                    entry.name.toLowerCase(Locale.ROOT).endsWith('.jar')
+        }
+
+        rootJars.each { File jarFile ->
+            Files.move(
+                    jarFile.toPath(),
+                    new File(libDirectory, jarFile.name).toPath(),
+                    StandardCopyOption.REPLACE_EXISTING
+            )
+        }
+
+        def launcherConfig = new JsonSlurper().parse(configFile)
+
+        if (!(launcherConfig.classPath instanceof List)) {
+            throw new GradleException(
+                    "${configFile.name} does not contain a valid classPath array.")
+        }
+
+        launcherConfig.classPath = launcherConfig.classPath.collect { Object entry ->
+            "lib/${new File(entry.toString()).name}"
+        }
+
+        configFile.setText(
+                JsonOutput.prettyPrint(
+                        JsonOutput.toJson(launcherConfig)
+                ) + System.lineSeparator(),
+                'UTF-8'
+        )
+
+        // Copy README files, readme_assets, and license/ from installDist.
+        copy {
+            from(installDirectory) {
+                exclude 'bin/**'
+                exclude 'lib/**'
+            }
+            into(outputDirectory)
+        }
+
+        // VERSION belongs beside the native launcher in each Packr distribution.
+        File installedVersionFile = new File(installDirectory, 'bin/VERSION')
+        File entitiesFile = new File(installDirectory, 'bin/entities.txt')
+
+        if (!installedVersionFile.isFile()) {
+            throw new GradleException(
+                    "installDist did not create VERSION beside its binaries: ${installedVersionFile}")
+        }
+
+        if (!entitiesFile.isFile()) {
+            throw new GradleException(
+                    "installDist did not create VERSION beside its binaries: ${installedVersionFile}")
+        }
+
+        copy {
+            from(installedVersionFile)
+            from(entitiesFile)
+            into(outputDirectory)
+        }
+
+        println ''
+        println "Finished distribution: ${outputDirectory}"
+        println "Launcher: ${launcherFile}"
+        println "Embedded minimized JRE: ${jreDirectory}"
+        println "Libraries: ${libDirectory}"
+}
+
+/*
+ * Registers one Packr target. A temporary JSON file is used rather than a
+ * long command line so every thin JAR is passed as an explicit classpath item.
+ */
+def registerPackrTask = {
+    String taskName,
+    String targetPlatform,
+    Map<String, Object> linkedRuntime,
+    String outputFolderName,
+    String launcherFileName ->
+
+        def outputDirectoryProvider =
+                layout.buildDirectory.dir("install/${outputFolderName}")
+
+        tasks.register(taskName, Exec) {
+            group = 'distribution'
+            description = "Builds the ${targetPlatform} Decklike distribution with a minimized embedded JRE."
+
+            dependsOn tasks.named('installDist')
+            dependsOn linkedRuntime.task
+
+            inputs.files(configurations.packrTool)
+            inputs.dir(installDirectoryProvider)
+            inputs.dir(linkedRuntime.runtimeDirectory)
+            outputs.dir(outputDirectoryProvider)
+
+            // Always rebuild the platform package so a replaced runtime cannot
+            // leave a stale distribution marked UP-TO-DATE.
+            outputs.upToDateWhen { false }
+
+            doFirst {
+                File installDirectory = installDirectoryProvider.get().asFile
+                File sourceLibDirectory = new File(installDirectory, 'lib')
+                File outputDirectory = outputDirectoryProvider.get().asFile
+                File runtimeDirectory = linkedRuntime.runtimeDirectory.get().asFile
+                File packrJar = configurations.packrTool.singleFile
+
+                if (!runtimeDirectory.isDirectory()) {
+                    throw new GradleException(
+                            "Minimized target runtime was not created: ${runtimeDirectory}")
+                }
+
+                if (!sourceLibDirectory.isDirectory()) {
+                    throw new GradleException(
+                            "installDist did not create its lib directory: ${sourceLibDirectory}")
+                }
+
+                List<File> classpathJars = fileTree(sourceLibDirectory) {
+                    include '*.jar'
+                }.files.toList().sort { File left, File right ->
+                    left.name <=> right.name
+                }
+
+                if (classpathJars.isEmpty()) {
+                    throw new GradleException(
+                            "No application or dependency JARs were found in ${sourceLibDirectory}")
+                }
+
+                // Packr requires an empty or nonexistent output directory.
+                delete(outputDirectory)
+
+                File packrConfigFile = layout.buildDirectory
+                        .file("tmp/${taskName}/${taskName}.json")
+                        .get()
+                        .asFile
+
+                if (!packrConfigFile.parentFile.mkdirs() &&
+                        !packrConfigFile.parentFile.isDirectory()) {
+                    throw new GradleException(
+                            "Could not create Packr configuration directory: ${packrConfigFile.parentFile}")
+                }
+
+                Map<String, Object> packrConfig = [
+                        platform  : targetPlatform,
+                        jdk       : runtimeDirectory.absolutePath,
+                        executable: 'Decklike',
+                        classpath : classpathJars.collect { File jar -> jar.absolutePath },
+                        mainclass : 'decklike.Main',
+                        jrePath   : 'jre',
+                        output    : outputDirectory.absolutePath
+                ]
+
+                packrConfigFile.setText(
+                        JsonOutput.prettyPrint(
+                                JsonOutput.toJson(packrConfig)
+                        ) + System.lineSeparator(),
+                        'UTF-8'
+                )
+
+                workingDir projectDir
+                commandLine(
+                        java17Launcher.get().executablePath.asFile.absolutePath,
+                        '-jar',
+                        packrJar.absolutePath,
+                        '--verbose',
+                        packrConfigFile.absolutePath
+                )
+            }
+
+            doLast {
+                finalizePackrDistribution(
+                        installDirectoryProvider.get().asFile,
+                        outputDirectoryProvider.get().asFile,
+                        launcherFileName
+                )
+            }
+        }
+}
+
+def windowsRuntime = registerJlinkRuntime(
+        'Windows',
+        windowsJdkSource,
+        'windows-x64'
+)
+
+def linuxRuntime = registerJlinkRuntime(
+        'Linux',
+        linuxJdkSource,
+        'linux-x64'
+)
+
+def packrWindows = registerPackrTask(
+        'packrWindows',
+        'windows64',
+        windowsRuntime,
+        'decklike-windows-x64',
+        'Decklike.exe'
+)
+
+def packrLinux = registerPackrTask(
+        'packrLinux',
+        'linux64',
+        linuxRuntime,
+        'decklike-linux-x64',
+        'Decklike'
+)
+
+tasks.register('packrAll') {
+    group = 'distribution'
+    description = 'Builds the Windows x64 and Linux x64 Decklike distributions.'
+
+    dependsOn packrWindows
+    dependsOn packrLinux
+}

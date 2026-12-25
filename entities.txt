@@ -1,0 +1,39 @@
+spook S 4s 0j
+zombie z 2s 7h
+rat r 2h 2h
+bat b 2s 2h
+ant a 1s 1h
+cat c 3s 2h
+skeleton K 3s 2s 1s
+fire f 4s 1h
+water w 1d 1c 1s 1h
+ooze j 2s 2h 1h
+goop τ 2s 4h 4h 1h
+slime J 2c 1s 5h 3h 1h
+bear ß 3h 2h 1h 1h
+goblin g 3s 2h 1h
+hobgoblin h 2c 1s 3h
+kobold k 1d 2c
+evil_eye e 2d 2s
+mush m 3s 1h
+mimic M 4h 0j
+shade s 5h 1s 0j
+wraith W 3c 3c 1s
+mimic_trap t 5s 1h
+golem G 3s 3h 2h 2h
+gargoyle B 2c 2c 3s 3s
+genie E 5h 3h 4s 0j
+spectre p 2c 1h 0j
+phantom P 8h 3h 0j 0j
+lava l 3c 4s 2h
+nymph n 2d 2d 4c 1h
+orc o 9h 8h 3h 3h 1h 1h 1h
+ogre O 8h 7h 7h 3h 1h 1h 6c
+vampire v 6h 6h 4h 2h 2s 3c 2c 0j
+imp i 3d 1c 1h
+incubus I 4d 2c 3h
+troll T 5h 4h 4h 3h 4c 3d 0j
+yeti Y 4c 3c 3s 6h 5h 0j 0j
+corpse Z 4h 3h 3h 2h 2h 2h 1h 1h 1h 2s 2s 0j
+drake d 4d 3c 7s 6s 1h 0j
+dragon D 0j 0j 0j 12d 12d 10d 8d 7d 7d 7d 7d 7d 6d 12c 10c 9c 9c 8c 8c 8c 8c 8c 12s 12s 11s 11s 10s 10s 10s 10s 10s 10s 10s 10s 10s 9s 9s 10h 6h 6h 4h 4h 2h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h 12h

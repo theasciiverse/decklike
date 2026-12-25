@@ -1,0 +1,28 @@
+Each individual license may be viewed under the 'License' (or 'license/lib')
+directory provided with this program, with the exception of the Debris source
+code license which should be found in the previous directory (named LICENSE).
+However, certain assets and libraries may follow a different license,
+as detailed below.
+
+This project distribution includes the following licensed software.
+Reuse of this software requires compliance with the associated license:
+Log4j: https://logging.apache.org/log4j/log4j-2.12.4/license.html (Apache 2.0)
+Checker-framework: https://github.com/typetools/checker-framework/blob/master/LICENSE.txt (MIT)
+Lanterna: https://github.com/mabe02/lanterna/blob/master/License.txt (GNU LGPLv3)
+FastUtil: https://github.com/vigna/fastutil/blob/master/LICENSE-2.0 (Apache 2.0)
+GSON: https://github.com/google/gson/blob/master/LICENSE (Apache 2.0)
+Ini4j: https://ini4j.sourceforge.net/license.html (Apache 2.0)
+extra-java-module-info: https://github.com/gradlex-org/extra-java-module-info/blob/main/LICENSE (Apache 2.0)
+Apache Commons RNG: https://github.com/apache/commons-rng/blob/master/LICENSE (Apache 2.0)
+jna: https://github.com/java-native-access/jna/blob/master/AL2.0 (Apache 2.0)
+
+This project distribution includes the following fonts:
+JuliaMono (OFL-1.1)
+
+This project distribution includes the following audio libraries;
+some sounds from these libraries may be modified:
+destroy.wav (CC0) (I made it)
+shrine.wav (CC0) (I made it)
+entity_hurt.wav (CC0) (I made it)
+player_alert.wav (CC0) (I made it)
+Free Interface Sounds: https://rawambience.com/product/free-interface-sounds/ (rawAmbience License)
