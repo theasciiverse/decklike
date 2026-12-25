@@ -40,6 +40,13 @@ color = "256"
 mouse = false
 system_deps = ["libasound2"]
 
+# decklike-java.tar.gz, for machines that have Java; without jsound it plays,
+# but silently
+[java]
+min = 17
+modules = ["java.base", "java.desktop", "java.management", "jdk.unsupported"]
+libraries = ["jsound"]
+
 # 80x24, asciiverse/record-preview.sh
 [media]
 cast = "asciiverse/decklike.cast"
