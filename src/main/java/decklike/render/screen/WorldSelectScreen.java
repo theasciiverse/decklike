@@ -86,7 +86,7 @@ public class WorldSelectScreen extends MenuScreen {
                 }
                 options.remove(cursorIndex);
                 confirm = -1;
-                cursorIndex = Math.min(cursorIndex,options.size()-1); //If last index, be sure cursor is set back to within bounds.
+                cursorIndex = Math.max(0, Math.min(cursorIndex,options.size()-1)); //If last index, be sure cursor is set back to within bounds.
             } else {
                 confirm = cursorIndex;
             }

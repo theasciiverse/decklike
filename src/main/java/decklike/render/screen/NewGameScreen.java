@@ -139,14 +139,14 @@ public class NewGameScreen extends MenuScreen {
         if(keyStroke != null) {
             if(keyStroke.getCharacter() != null) {
                 if(keyStroke.getKeyType() == KeyType.Character && typing) {
-                    if(cursorIndex == 1) { //Typing seed.
+                    if(cursorIndex == 2) { //Typing seed.
                         seed += keyStroke.getCharacter();
                         name = TextUtil.randomSyllables(TextUtil.parseSeed(seed), 4, 17);
                     }
                 }
             }
             if(keyStroke.getKeyType() == KeyType.Backspace && typing) {
-                if(cursorIndex == 1 && !seed.isEmpty()) {
+                if(cursorIndex == 2 && !seed.isEmpty()) {
                     seed = seed.substring(0, seed.length()-1);
                     name = TextUtil.randomSyllables(TextUtil.parseSeed(seed), 4, 17);
                 }

@@ -367,7 +367,7 @@ public class WorldScreen extends GameScreen {
 
                         } else if(key == keys.moveUpKey) {
                             int playerPos = player.y*world.worldLength+player.x;
-                            if(playerPos == world.stairs.getInt(player.z)) {
+                            if(player.z < world.stairs.size() && playerPos == world.stairs.getInt(player.z)) { //The last layer has no stairs.
                                 player.z++;
                                 world.usedShrine = false;
                             }
@@ -442,7 +442,7 @@ public class WorldScreen extends GameScreen {
                     if(key == keys.lookKey) {
                         if(lookMode) {
                             clearTargetting();
-                        } else {
+                        } else if(!world.entities.get(player.z).isEmpty()) {
                             lookMode = true;
                             inRange = world.entities.get(player.z).values().stream().toList();
                             focus = inRange.get(targetIndex);

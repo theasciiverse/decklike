@@ -110,6 +110,7 @@ public abstract class MenuScreen extends GameScreen {
     }
 
     protected void doEnterKeyThings() {
+        if(options.isEmpty()) {return;} //No saved worlds to load, for one.
         MenuOption option = options.get(cursorIndex);
         if(option.isEnabledAndMeetsPrerequisite(this)) {
             option.action.onTrigger(options.get(cursorIndex), game, window, this);
@@ -163,7 +164,7 @@ public abstract class MenuScreen extends GameScreen {
         navThings();
         cursorIndex--;
         if(cursorIndex < 0) {
-            cursorIndex = options.size()-1;
+            cursorIndex = Math.max(0, options.size()-1);
         }
         postNavThings();
     }
