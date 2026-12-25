@@ -1,0 +1,49 @@
+schema_version = 1
+id = "decklike"
+kind = "game"
+title = "Decklike"
+description = "A roguelike where your hand of cards is your health and your weapon. Play a card to strike, lose cards when you're hit, and take what the loser still holds."
+year = 2026
+license = "AGPL-3.0-only"
+repo = "theasciiverse/decklike"
+provenance = "Abstruse Paradox made Decklike in Java in 2026, a small game beside the much bigger Deep Debris."
+changes = "PATCHES.md"
+topics = ["cards", "dungeon", "tower", "dragon", "deck building", "turn-based", "permadeath", "sound", "java"]
+genre = "roguelike"
+new = true
+
+[developer]
+name = "Asciiverse"
+url = "https://asciiverse.sh"
+
+# the source of September 15, 2026 (commit 8970ab0, no versions upstream);
+# PATCHES.md in theasciiverse/decklike
+[upstream]
+name = "Abstruse Paradox"
+url = "https://reverie-requiem.itch.io/decklike"
+git = "https://gitlab.com/Absthistle/decklike"
+
+# saves and settings in $XDG_STATE_HOME/decklike; brings its own Java runtime
+[exec]
+game = "decklike"
+args = []
+
+# made for 64x18
+[min_terminal]
+cols = 64
+rows = 18
+
+# plays silently without ALSA
+[requires]
+utf8 = true
+color = "256"
+mouse = false
+system_deps = ["libasound2"]
+
+# 80x24, asciiverse/record-preview.sh
+[media]
+cast = "asciiverse/decklike.cast"
+thumbnail_at = 44.0
+
+[release]
+source = "github"
