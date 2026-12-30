@@ -1,8 +1,8 @@
-**YOUR CARDS ARE YOUR HIT POINTS. THEY ARE ALSO YOUR SWORD. EVERY SWING IS A PIECE OF YOU, AND THE RAT KNOWS IT.**
+**EVERY CARD YOU PLAY HURTS THEM. EVERY CARD YOU LOSE HURTS YOU. THEY'RE THE SAME CARDS.**
 
-You walk into the tower with a dozen cards. A three of hearts does three points of damage, right up close. A two of diamonds does two, from four steps away. Play a card and it's gone. Get bitten and some more are gone, and you don't get to pick which.
+That's the whole idea, and it's a brilliant one. You walk into the tower with a dozen playing cards. **The number is the damage and the suit is the reach**: a three of hearts hits hard, right up close, while a two of diamonds stings from four steps away. Play a card and it's gone. Get bitten and you lose some more, and you don't get to pick which.
 
-So you count. The goblin has three cards left. Your four of hearts would finish it, and a killing blow takes everything it was still holding. But it's a nice four of hearts. And there is a bear behind the goblin.
+So you count. The goblin has three cards left. Your four of hearts would finish it, and a killing blow takes everything it was still holding! But it's such a nice four of hearts. And there's a bear behind the goblin.
 
 *Then you remember the jester.*
 
@@ -29,7 +29,7 @@ A tip from the people who didn't make it: let them come to you.
 
 ## History
 
-Decklike appeared in September 2026, the work of a developer who signs as Abstruse Paradox and had been building a much bigger roguelike, Deep Debris, for two years. This one took a few weeks, and it uses only characters that a DOS computer from 1981 could have shown.
+Some people relax with a crossword. Abstruse Paradox, two years into building the enormous Deep Debris, relaxed by making Decklike in a few weeks in 2026. Everything on the screen is made of characters that a DOS computer from 1981 could have shown you, and it doesn't need a single one more.
 
 ## Credits
 
